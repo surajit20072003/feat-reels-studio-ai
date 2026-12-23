@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reels Studio AI — Multi-Reference Video Generator</title>
+  <style>
+    :root {
+      --bg: #080c14;
+      --surface: #0f1624;
+      --surface-2: #162033;
+      --border: #24324b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --sky: #38bdf8;
+      --blue: #0ea5e9;
+      --indigo: #6366f1;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(1200px 600px at 15% -10%, #112447 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 14px 28px;
+      background: rgba(8, 12, 20, 0.85);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em; }
+    .brand-badge {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--blue), var(--indigo));
+      display: grid; place-items: center; font-weight: 900; font-size: 16px;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.35);
+    }
+    .nav-tabs { display: flex; gap: 6px; background: var(--surface); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
+    .nav-tab {
+      padding: 8px 16px; border-radius: 8px; border: none; background: transparent;
+      color: var(--muted); font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.15s;
+    }
+    .nav-tab.active { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+    .mode-switch {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface); padding: 4px; border-radius: 12px; border: 1px solid var(--border);
+    }
+    .mode-btn {
+      padding: 7px 14px; border-radius: 8px; border: none; cursor: pointer;
+      font-size: 12px; font-weight: 700; color: var(--muted); background: transparent; transition: 0.15s;
+    }
+    .mode-btn.active.free { background: rgba(34, 197, 94, 0.16); color: #4ade80; box-shadow: inset 0 0 0 1px rgba(34,197,94,0.4); }
+    .mode-btn.active.paid { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; box-shadow: inset 0 0 0 1px rgba(99,102,241,0.45); }
+
+    /* Layout */
+    main { max-width: 1400px; margin: 0 auto; padding: 24px 28px 60px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .studio-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 22px; align-items: start; }
+    @media (max-width: 1024px) { .studio-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+    .card + .card { margin-top: 18px; }
+    .card-title {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 14px;
+    }
+    .pill {
+      font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: var(--surface-2); color: var(--sky); border: 1px solid var(--border);
+    }
+
+    textarea, select, input[type="text"] {
+      width: 100%; background: #0a101b; color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; font-size: 14px; font-family: inherit; outline: none;
+    }
+    textarea:focus, select:focus { border-color: var(--blue); }
+    textarea { min-height: 130px; resize: vertical; line-height: 1.5; }
+
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; display: block; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 18px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 700; font-size: 13px;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--sky); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), var(--indigo));
+      border: none; color: #fff; box-shadow: 0 8px 24px rgba(14, 165, 233, 0.3);
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-sm { padding: 6px 11px; font-size: 11px; border-radius: 8px; }
+
+    /* Voice Grid */
+    .voice-controls { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+    .gender-tabs { display: flex; gap: 4px; background: #0a101b; padding: 3px; border-radius: 9px; border: 1px solid var(--border); }
+    .gender-tab { padding: 5px 11px; border: none; background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; border-radius: 6px; cursor: pointer; }
+    .gender-tab.active { background: var(--surface-2); color: var(--text); }
+    .voice-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+      max-height: 290px; overflow-y: auto; padding-right: 4px;
+    }
+    .voice-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-radius: 11px;
+      background: #0a101b; border: 1px solid var(--border); cursor: pointer; transition: 0.15s;
+    }
+    .voice-card:hover { border-color: #3b4f74; }
+    .voice-card.selected { border-color: var(--sky); background: rgba(14, 165, 233, 0.1); }
+    .voice-name { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .voice-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .g-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .g-female { background: #f472b6; }
+    .g-male { background: #38bdf8; }
+
+    /* Reference Chips */
+    .ref-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ref-chip {
+      padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+      background: #0a101b; border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .ref-chip.active { background: rgba(99,102,241,0.18); border-color: var(--indigo); color: #c7d2fe; }
+
+    /* Plan & Progress */
+    .model-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px;
+    }
+    .model-mini {
+      background: #0a101b; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+    }
+    .model-mini span { display: block; font-size: 10px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .model-mini strong { display: block; font-size: 11px; color: var(--sky); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .progress-track { height: 8px; background: #0a101b; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--green)); transition: width 0.35s; }
+    .log-box {
+      margin-top: 12px; background: #070b12; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 11.5px; color: #cbd5e1;
+      max-height: 150px; overflow-y: auto; line-height: 1.5;
+    }
+    .scene-item {
+      padding: 10px 12px; border-radius: 10px; background: #0a101b; border: 1px solid var(--border); margin-bottom: 8px;
+    }
+    .scene-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--sky); font-weight: 700; margin-bottom: 4px; }
+    .scene-hl { font-size: 13px; font-weight: 700; }
+    .scene-vo { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .player-wrap {
+      margin-top: 14px; display: flex; justify-content: center; background: #05080f;
+      border-radius: 14px; padding: 14px; border: 1px solid var(--border);
+    }
+    .player-wrap video { max-height: 460px; border-radius: 10px; }
+
+    /* Reference Library & Exports Grids */
+    .upload-zone {
+      border: 2px dashed var(--border); border-radius: 16px; padding: 28px; text-align: center;
+      background: rgba(15, 22, 36, 0.6); cursor: pointer; transition: 0.15s; margin-bottom: 20px;
+    }
+    .upload-zone:hover { border-color: var(--sky); background: rgba(14, 165, 233, 0.06); }
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; }
+    .ref-card img { width: 100%; height: 210px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 12px; }
+    .swatches { display: flex; gap: 6px; margin: 8px 0; }
+    .swatch { width: 20px; height: 20px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); }
+    .export-card video { width: 100%; max-height: 360px; border-radius: 10px; background: #000; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">R</div>
+      <div>
+        <div>Reels Studio AI</div>
+        <div style="font-size:11px; color:var(--muted); font-weight:500;">Multi-Reference Automation + Sarvam Voice</div>
+      </div>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchTab('create', this)">Create Reel</button>
+      <button class="nav-tab" onclick="switchTab('library', this)">Reference Library (<span id="ref-count">0</span>)</button>
+      <button class="nav-tab" onclick="switchTab('exports', this)">Exports (<span id="exp-count">0</span>)</button>
+    </div>
+
+    <div class="mode-switch" title="Switch AI models between FreeLLM and OpenRouter">
+      <button id="btn-free" class="mode-btn free active" onclick="setMode('free')">Free (FreeLLM)</button>
+      <button id="btn-paid" class="mode-btn paid" onclick="setMode('paid')">Paid (OpenRouter)</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: CREATE REEL -->
+    <section id="tab-create" class="tab-pane active">
+      <div class="model-bar" id="model-bar"></div>
+      <div class="studio-grid">
+        <!-- LEFT CONTROLS -->
+        <div>
+          <div class="card">
+            <div class="card-title">
+              <span>1. Your Script &amp; Reference Style</span>
+              <span class="pill" id="style-mode-pill">Auto AI Pick / Mix</span>
+            </div>
+            <label class="label">Paste your script or topic</label>
+            <textarea id="script-input" placeholder="Example: Showcase our college campus, AI labs, NAAC A+ accreditation, and admission portal to attract 2026 students..."></textarea>
+
+            <div class="row-2">
+              <div>
+                <label class="label">Target Duration</label>
+                <select id="dur-select">
+                  <option value="0" selected>Auto (Match Script Length)</option>
+                  <option value="20">Fixed ~20s (Fast Hook)</option>
+                  <option value="30">Fixed ~30s (Standard Reel)</option>
+                  <option value="45">Fixed ~45s (Detailed)</option>
+                </select>
+              </div>
+              <div>
+                <label class="label">Language (Sarvam bulbul:v4-flash)</label>
+                <select id="lang-select" onchange="filterVoices()"></select>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;">
+              <label class="label">Max AI Images (Nano Banana 3)</label>
+              <select id="max-img-select">
+                <option value="0" selected>All Scenes (No Limit)</option>
+                <option value="4">Up to 4 Images</option>
+                <option value="6">Up to 6 Images</option>
+                <option value="8">Up to 8 Images</option>
+              </select>
+            </div>
+
+            <div style="margin-top: 14px;">
+              <label class="label">Reference Style Selection (Leave unselected for AI Auto-Pick / Multi-Mix)</label>
+              <div class="ref-chips" id="pin-ref-chips"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>2. Sarvam AI Voice Studio (Listen Before Generating)</span>
+              <div class="gender-tabs">
+                <button class="gender-tab active" onclick="setGender('all', this)">All 20</button>
+                <button class="gender-tab" onclick="setGender('female', this)">10 Female</button>
+                <button class="gender-tab" onclick="setGender('male', this)">10 Male</button>
+              </div>
+            </div>
+            <div class="voice-grid" id="voice-grid"></div>
+            <audio id="sample-player" style="display:none;"></audio>
+          </div>
+
+          <div style="display:flex; gap:12px; margin-top:16px;">
+            <button class="btn" style="flex:1;" id="btn-plan" onclick="previewPlan()">Preview AI Style &amp; Plan</button>
+            <button class="btn btn-primary" style="flex:1.4;" id="btn-generate" onclick="generateVideo()">Generate Full Video</button>
+          </div>
+        </div>
+
+        <!-- RIGHT PREVIEW & PROGRESS -->
+        <div>
+          <div class="card">
+            <div class="card-title">
+              <span>AI Style Match &amp; Scene Plan</span>
+              <span class="pill" id="job-stage-pill">Ready</span>
+            </div>
+
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            <div class="log-box" id="log-box">Ready. Pick a voice, listen to a sample, and paste your script.</div>
+
+            <div id="player-area"></div>
+
+            <div id="plan-area" style="margin-top:16px;">
+              <div style="font-size:13px; color:var(--muted);">Click <strong>Preview AI Style &amp; Plan</strong> to see which reference(s) the AI picks or mixes, or click <strong>Generate Full Video</strong> directly.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REFERENCE LIBRARY -->
+    <section id="tab-library" class="tab-pane">
+      <div class="upload-zone" onclick="document.getElementById('ref-upload-input').click()">
+        <input type="file" id="ref-upload-input" accept="video/*" style="display:none" onchange="uploadReference(this)" />
+        <div style="font-size:16px; font-weight:700; margin-bottom:6px;">Upload New Reference Video (MP4 / MOV)</div>
+        <div style="font-size:13px; color:var(--muted);">Saved permanently in <code>style reference/</code> &amp; analyzed into <code>style-library/</code></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <div style="font-size:14px; color:var(--muted);" id="pending-info">Checking raw reference videos...</div>
+        <button class="btn btn-primary" id="btn-ingest" onclick="ingestPending()">Ingest Pending References</button>
+      </div>
+      <div class="cards-grid" id="library-grid"></div>
+    </section>
+
+    <!-- TAB 3: EXPORTS -->
+    <section id="tab-exports" class="tab-pane">
+      <div class="cards-grid" id="exports-grid"></div>
+    </section>
+  </main>
+
+  <script>
+    let STATE = {
+      mode: "free",
+      roleModes: { vision: "free", reasoning: "free", coding: "free", image: "paid" },
+      config: null,
+      speakers: [],
+      selectedSpeaker: "ritu_en_reels",
+      genderFilter: "all",
+      references: [],
+      pinnedRefs: new Set(),
+      currentPlan: null,
+      pollTimer: null,
+    };
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      btn.classList.add("active");
+      if (name === "exports") loadExports();
+      if (name === "library") loadReferences();
+    }
+
+    function setMode(mode) {
+      STATE.mode = mode;
+      STATE.roleModes = { vision: mode, reasoning: mode, coding: mode, image: mode === "free" ? "paid" : "paid" };
+      document.getElementById("btn-free").classList.toggle("active", mode === "free");
+      document.getElementById("btn-paid").classList.toggle("active", mode === "paid");
+      renderModelBar();
+    }
+
+    function setRoleMode(role, val) {
+      STATE.roleModes[role] = val;
+      renderModelBar();
+    }
+
+    function renderModelBar() {
+      if (!STATE.config) return;
+      const roles = [
+        ["vision", "Vision"],
+        ["reasoning", "Style Router"],
+        ["coding", "HTML / GSAP"],
+        ["image", "Image Gen (Nano Banana)"],
+      ];
+      document.getElementById("model-bar").innerHTML = roles.map(([r, label]) => {
+        const rm = STATE.roleModes[r] || "free";
+        const modelName = STATE.config.models[rm][r];
+        return `
+          <div class="model-mini">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <span>${label}</span>
+              <select style="width:auto; padding:2px 6px; font-size:10px; border-radius:6px;" onchange="setRoleMode('${r}', this.value)">
+                <option value="free" ${rm === "free" ? "selected" : ""}>Free</option>
+                <option value="paid" ${rm === "paid" ? "selected" : ""}>Paid</option>
+              </select>
+            </div>
+            <strong title="${modelName}">${modelName}</strong>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function setGender(g, btn) {
+      STATE.genderFilter = g;
+      document.querySelectorAll(".gender-tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderVoices();
+    }
+
+    function filterVoices() { renderVoices(); }
+
+    function renderVoices() {
+      const grid = document.getElementById("voice-grid");
+      const list = STATE.speakers.filter(s => STATE.genderFilter === "all" || s.gender === STATE.genderFilter);
+      grid.innerHTML = list.map(s => `
+        <div class="voice-card ${STATE.selectedSpeaker === s.id ? "selected" : ""}" onclick="selectSpeaker('${s.id}')">
+          <div>
+            <div class="voice-name"><span class="g-dot g-${s.gender}"></span>${s.name}</div>
+            <div class="voice-sub">${s.style}</div>
+          </div>
+          <button class="btn btn-sm" onclick="event.stopPropagation(); playSample('${s.id}', this)">▶ Listen</button>
+        </div>
+      `).join("");
+    }
+
+    function selectSpeaker(id) {
+      STATE.selectedSpeaker = id;
+      renderVoices();
+    }
+
+    async function playSample(speakerId, btn) {
+      const orig = btn.textContent;
+      btn.textContent = "⏳";
+      btn.disabled = true;
+      try {
+        const lang = document.getElementById("lang-select").value;
+        const resp = await fetch("/api/voices/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ speaker: speakerId, language_code: lang }),
+        });
+        if (!resp.ok) throw new Error(await resp.text());
+        const blob = await resp.blob();
+        const audio = document.getElementById("sample-player");
+        audio.src = URL.createObjectURL(blob);
+        await audio.play();
+      } catch (e) {
+        alert("Preview failed: " + e.message);
+      } finally {
+        btn.textContent = orig;
+        btn.disabled = false;
+      }
+    }
+
+    async function loadReferences() {
+      const res = await fetch("/api/references");
+      const data = await res.json();
+      STATE.references = data.references || [];
+      document.getElementById("ref-count").textContent = STATE.references.length;
+      document.getElementById("pending-info").textContent =
+        `${data.raw_files.length} video(s) in style reference/ · ${STATE.references.length} analyzed in style-library/`;
+
+      // Pin chips
+      const chips = document.getElementById("pin-ref-chips");
+      if (!STATE.references.length) {
+        chips.innerHTML = `<span style="font-size:12px; color:var(--muted)">No analyzed references yet — go to Reference Library to ingest!</span>`;
+      } else {
+        chips.innerHTML = STATE.references.map(r => `
+          <div class="ref-chip ${STATE.pinnedRefs.has(r.id) ? "active" : ""}" onclick="togglePin('${r.id}')">
+            ${r.title || r.id} (${r.duration_s}s)
+          </div>
+        `).join("");
+      }
+
+      // Library grid
+      const lib = document.getElementById("library-grid");
+      lib.innerHTML = STATE.references.map(r => {
+        const pal = r.palette || {};
+        const swatches = [pal.bg, pal.surface, pal.primary, pal.accent, pal.text].filter(Boolean)
+          .map(c => `<span class="swatch" style="background:${c}" title="${c}"></span>`).join("");
+        return `
+          <div class="card ref-card">
+            <img src="${r.contact_sheet}" alt="${r.title}" />
+            <div style="font-weight:800; font-size:15px;">${r.title || r.id}</div>
+            <div style="font-size:12px; color:var(--muted); margin:4px 0;">${r.category || ""} · ${r.mood || ""} · ${r.duration_s}s · ${r.cuts} cuts</div>
+            <div class="swatches">${swatches}</div>
+            <div style="font-size:12px; color:#cbd5e1; margin-top:6px;"><strong>Hook:</strong> ${r.hook_pattern || "-"}</div>
+            <div style="font-size:12px; color:var(--muted); margin-top:4px;"><strong>Best for:</strong> ${(r.best_for || []).join(", ")}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function togglePin(id) {
+      if (STATE.pinnedRefs.has(id)) STATE.pinnedRefs.delete(id);
+      else STATE.pinnedRefs.add(id);
+      document.getElementById("style-mode-pill").textContent =
+        STATE.pinnedRefs.size ? `Pinned (${STATE.pinnedRefs.size})` : "Auto AI Pick / Mix";
+      loadReferences();
+    }
+
+    async function ingestPending() {
+      const btn = document.getElementById("btn-ingest");
+      btn.disabled = true;
+      btn.textContent = "Analyzing with Vision AI...";
+      try {
+        const r = await fetch(`/api/references/ingest?mode=${STATE.mode}`, { method: "POST" });
+        if (!r.ok) throw new Error(await r.text());
+        await loadReferences();
+      } catch (e) {
+        alert("Ingest error: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Ingest Pending References";
+      }
+    }
+
+    async function uploadReference(input) {
+      if (!input.files.length) return;
+      const fd = new FormData();
+      fd.append("file", input.files[0]);
+      document.getElementById("pending-info").textContent = "Uploading & analyzing video...";
+      try {
+        const r = await fetch(`/api/references/upload?mode=${STATE.mode}`, { method: "POST", body: fd });
+        if (!r.ok) throw new Error(await r.text());
+        await loadReferences();
+      } catch (e) {
+        alert("Upload failed: " + e.message);
+      }
+    }
+
+    function renderPlan(plan) {
+      STATE.currentPlan = plan;
+      if (!plan) return;
+      const refs = (plan.selected_references || []).map(x => `<span class="pill">${x.id}: ${x.borrowed}</span>`).join(" ");
+      const scenes = (plan.scenes || []).map(s => `
+        <div class="scene-item">
+          <div class="scene-head"><span>${s.id} · ${s.start}s – ${s.end}s</span><span>${s.visual_type}</span></div>
+          <div class="scene-hl">${s.headline}</div>
+          <div class="scene-vo">🎙 ${s.voiceover}</div>
+        </div>
+      `).join("");
+      document.getElementById("plan-area").innerHTML = `
+        <div style="margin-bottom:10px; font-size:12px; color:#cbd5e1;"><strong>Why this style:</strong> ${plan.selection_reason || ""}</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">${refs}</div>
+        <div>${scenes}</div>
+      `;
+    }
+
+    async function previewPlan() {
+      const script = document.getElementById("script-input").value.trim();
+      if (!script) return alert("Please enter a script first.");
+      const btn = document.getElementById("btn-plan");
+      btn.disabled = true;
+      btn.textContent = "Planning...";
+      document.getElementById("job-stage-pill").textContent = "Planning";
+      try {
+        const r = await fetch("/api/jobs/plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            script,
+            mode: STATE.mode,
+            pinned_ref_ids: Array.from(STATE.pinnedRefs),
+            target_duration: parseInt(document.getElementById("dur-select").value, 10),
+            language_code: document.getElementById("lang-select").value,
+            role_modes: STATE.roleModes,
+          }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Plan failed");
+        renderPlan(data.plan);
+        document.getElementById("job-stage-pill").textContent = "Plan Ready";
+      } catch (e) {
+        alert("Plan failed: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Preview AI Style & Plan";
+      }
+    }
+
+    async function generateVideo() {
+      const script = document.getElementById("script-input").value.trim();
+      if (!script && !STATE.currentPlan) return alert("Please enter a script first.");
+      const btn = document.getElementById("btn-generate");
+      btn.disabled = true;
+      document.getElementById("player-area").innerHTML = "";
+      try {
+        const r = await fetch("/api/jobs/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            script,
+            mode: STATE.mode,
+            speaker: STATE.selectedSpeaker,
+            language_code: document.getElementById("lang-select").value,
+            pinned_ref_ids: Array.from(STATE.pinnedRefs),
+            plan: STATE.currentPlan,
+            target_duration: parseInt(document.getElementById("dur-select").value, 10),
+            role_modes: STATE.roleModes,
+            max_images: parseInt(document.getElementById("max-img-select").value, 10),
+          }),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.detail || "Failed to start job");
+        pollJob(data.job_id);
+      } catch (e) {
+        alert("Error: " + e.message);
+        btn.disabled = false;
+      }
+    }
+
+    function pollJob(jobId) {
+      if (STATE.pollTimer) clearInterval(STATE.pollTimer);
+      STATE.pollTimer = setInterval(async () => {
+        const r = await fetch(`/api/jobs/${jobId}`);
+        const job = await r.json();
+        document.getElementById("job-stage-pill").textContent = job.stage;
+        document.getElementById("progress-fill").style.width = `${job.progress}%`;
+        const logBox = document.getElementById("log-box");
+        logBox.textContent = (job.logs || []).join("\n");
+        logBox.scrollTop = logBox.scrollHeight;
+        if (job.plan && !STATE.currentPlan) renderPlan(job.plan);
+        if (job.status === "done" || job.status === "error") {
+          clearInterval(STATE.pollTimer);
+          document.getElementById("btn-generate").disabled = false;
+          if (job.status === "done") {
+            const usd = Number(job.cost_usd || 0).toFixed(4);
+            const inr = Number(job.cost_inr || 0).toFixed(2);
+            document.getElementById("job-stage-pill").textContent = `Done · $${usd} (₹${inr})`;
+          }
+          if (job.output_url) {
+            document.getElementById("player-area").innerHTML = `
+              <div class="player-wrap">
+                <video src="${job.output_url}" controls autoplay></video>
+              </div>
+            `;
+            loadExports();
+          }
+        }
+      }, 1500);
+    }
+
+    async function loadExports() {
+      const r = await fetch("/api/exports");
+      const data = await r.json();
+      const exps = data.exports || [];
+      document.getElementById("exp-count").textContent = exps.length;
+      document.getElementById("exports-grid").innerHTML = exps.map(e => `
+        <div class="card export-card">
+          <video src="${e.url}" controls preload="metadata"></video>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:13px; font-weight:700;">${e.name}</div>
+              <div style="font-size:11px; color:var(--muted);">${e.size_mb} MB</div>
+            </div>
+            <a class="btn btn-sm" href="${e.url}" download>Download</a>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    (async function init() {
+      const cfg = await (await fetch("/api/config")).json();
+      STATE.config = cfg;
+      STATE.speakers = cfg.speakers;
+      setMode(cfg.default_mode || "free");
+      const langSel = document.getElementById("lang-select");
+      langSel.innerHTML = cfg.languages.map(l => `<option value="${l.code}">${l.name} (${l.code})</option>`).join("");
+      renderVoices();
+      await loadReferences();
+      await loadExports();
+    })();
+  </script>
+</body>
+</html>
+

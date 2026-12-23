@@ -7,4 +7,7 @@ style reference/*
 export/*
 !export/.gitkeep
 work/
+.venv/
 __pycache__/
+.env
+style-library/
